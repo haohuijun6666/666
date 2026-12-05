@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DownloadCloud, Sparkles } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { LearnTab } from './components/LearnTab';
@@ -24,17 +24,21 @@ import {
 } from './utils/sm2';
 import {
   exportBackupJson,
+  fetchIeltsVocabRecords,
   getDefaultAppState,
-  loadAppState,
+  loadAppStateFromIdb,
+  mergeIeltsRecordsIntoWords,
   parseBackupJson,
   parseBatchWords,
-  saveAppState
+  saveAppStateToIdb
 } from './utils/storage';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
+
+export type IeltsSyncStatus = 'idle' | 'syncing' | 'ready' | 'error';
 
 const TAB_TITLES: Record<TabKey, string> = {
   learn: '今日背词',
@@ -44,13 +48,60 @@ const TAB_TITLES: Record<TabKey, string> = {
 };
 
 export function App() {
-  const [state, setState] = useState<AppDataState>(() => loadAppState());
+  // Instant first-frame startup with 30 base words
+  const [state, setState] = useState<AppDataState>(() => getDefaultAppState());
   const [activeTab, setActiveTab] = useState<TabKey>('learn');
+  const [ieltsSyncStatus, setIeltsSyncStatus] = useState<IeltsSyncStatus>('idle');
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
 
+  const isHydratedRef = useRef(false);
+
+  const syncIeltsVocab = useCallback(async () => {
+    setIeltsSyncStatus('syncing');
+    try {
+      const records = await fetchIeltsVocabRecords();
+      if (records.length > 0) {
+        setState((prev) => {
+          const { mergedWords } = mergeIeltsRecordsIntoWords(prev.words, records);
+          return { ...prev, words: mergedWords };
+        });
+      }
+      setIeltsSyncStatus('ready');
+    } catch {
+      setIeltsSyncStatus('error');
+    }
+  }, []);
+
+  // Hydrate from IndexedDB, then silently fetch & merge 8,500+ IELTS words if needed
   useEffect(() => {
-    saveAppState(state);
+    let cancelled = false;
+
+    const boot = async () => {
+      const loaded = await loadAppStateFromIdb();
+      if (cancelled) return;
+
+      setState(loaded);
+      isHydratedRef.current = true;
+
+      const hasIeltsCached = loaded.words.some((w) => w.source === 'ielts');
+      if (hasIeltsCached) {
+        setIeltsSyncStatus('ready');
+      } else {
+        await syncIeltsVocab();
+      }
+    };
+
+    void boot();
+    return () => {
+      cancelled = true;
+    };
+  }, [syncIeltsVocab]);
+
+  // Persist to IndexedDB whenever state updates after hydration
+  useEffect(() => {
+    if (!isHydratedRef.current) return;
+    void saveAppStateToIdb(state);
   }, [state]);
 
   useEffect(() => {
@@ -62,7 +113,21 @@ export function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  const dueCount = useMemo(() => getLearnQueue(state.words).length, [state.words]);
+  const todayNewCount = useMemo(() => {
+    const today = getTodayKey();
+    if (state.dailyProgress.date !== today) return 0;
+    return state.dailyProgress.newWordIds?.length ?? 0;
+  }, [state.dailyProgress]);
+
+  const dueCount = useMemo(
+    () =>
+      getLearnQueue(state.words, Date.now(), {
+        dailyNewLimit: state.settings.dailyNewLimit,
+        newWordsTodayCount: todayNewCount
+      }).length,
+    [state.words, state.settings.dailyNewLimit, todayNewCount]
+  );
+
   const mistakeCount = useMemo(
     () => state.words.filter((w) => w.wrongCount > 0 && w.status !== 'mastered').length,
     [state.words]
@@ -75,7 +140,11 @@ export function App() {
     setInstallPrompt(null);
   };
 
-  const withTodayCheckIn = (prev: AppDataState, wordId: string): AppDataState => {
+  const withTodayCheckIn = (
+    prev: AppDataState,
+    wordId: string,
+    wasNewWord: boolean
+  ): AppDataState => {
     const today = getTodayKey();
     const baseProgress =
       prev.dailyProgress.date === today
@@ -85,6 +154,12 @@ export function App() {
     const reviewedWordIds = baseProgress.reviewedWordIds.includes(wordId)
       ? baseProgress.reviewedWordIds
       : [...baseProgress.reviewedWordIds, wordId];
+
+    const existingNewIds = baseProgress.newWordIds ?? [];
+    const newWordIds =
+      wasNewWord && !existingNewIds.includes(wordId)
+        ? [...existingNewIds, wordId]
+        : existingNewIds;
 
     const checkInDates = prev.checkInDates.includes(today)
       ? prev.checkInDates
@@ -96,7 +171,8 @@ export function App() {
       dailyProgress: {
         ...baseProgress,
         reviewedCount: baseProgress.reviewedCount + 1,
-        reviewedWordIds
+        reviewedWordIds,
+        newWordIds
       }
     };
   };
@@ -104,10 +180,12 @@ export function App() {
   const handleRateWord = (wordId: string, rating: ReviewRating) => {
     const now = Date.now();
     setState((prev) => {
+      const target = prev.words.find((w) => w.id === wordId);
+      const wasNewWord = target?.status === 'new';
       const updatedWords = prev.words.map((w) =>
         w.id === wordId ? applySm2Review(w, rating, now) : w
       );
-      return withTodayCheckIn({ ...prev, words: updatedWords }, wordId);
+      return withTodayCheckIn({ ...prev, words: updatedWords }, wordId, wasNewWord);
     });
   };
 
@@ -172,7 +250,8 @@ export function App() {
         nextReviewAt: now,
         wrongCount: 0,
         createdAt: now,
-        source: 'reader'
+        source: 'reader',
+        letter: wordData.word[0]?.toUpperCase()
       };
       return {
         ...prev,
@@ -216,6 +295,13 @@ export function App() {
     }));
   };
 
+  const handleUpdateDailyNewLimit = (dailyNewLimit: number) => {
+    setState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, dailyNewLimit }
+    }));
+  };
+
   const handleBatchImport = (rawText: string) => {
     const { added, skipped } = parseBatchWords(rawText, state.words);
     if (added.length > 0) {
@@ -237,10 +323,14 @@ export function App() {
   const handleImportJson = (rawText: string) => {
     const imported = parseBackupJson(rawText);
     setState(imported);
+    if (imported.words.some((w) => w.source === 'ielts')) {
+      setIeltsSyncStatus('ready');
+    }
   };
 
   const handleResetDefault = () => {
     setState(getDefaultAppState());
+    void syncIeltsVocab();
   };
 
   return (
@@ -257,8 +347,13 @@ export function App() {
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-[11px] font-bold tracking-wide text-indigo-600">
-                  LexiFlow
+                <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-indigo-600">
+                  <span>LexiFlow</span>
+                  {ieltsSyncStatus === 'syncing' && (
+                    <span className="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[9px] font-medium text-indigo-500">
+                      同步词库中...
+                    </span>
+                  )}
                 </div>
                 <h1 className="text-sm font-bold leading-tight text-slate-900">
                   {TAB_TITLES[activeTab]}
@@ -298,8 +393,10 @@ export function App() {
               accent={state.settings.accent}
               rate={state.settings.rate}
               dailyGoal={state.settings.dailyGoal}
+              dailyNewLimit={state.settings.dailyNewLimit}
               dailyProgress={state.dailyProgress}
               onRateWord={handleRateWord}
+              onUpdateDailyNewLimit={handleUpdateDailyNewLimit}
               onGoToQuiz={() => setActiveTab('quiz')}
             />
           )}
@@ -329,6 +426,8 @@ export function App() {
           {activeTab === 'profile' && (
             <ProfileTab
               state={state}
+              ieltsSyncStatus={ieltsSyncStatus}
+              onSyncIeltsVocab={syncIeltsVocab}
               onUpdateGoal={handleUpdateGoal}
               onUpdateAccent={handleUpdateAccent}
               onUpdateRate={handleUpdateRate}

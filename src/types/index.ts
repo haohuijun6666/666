@@ -2,6 +2,8 @@ export type TabKey = 'learn' | 'read' | 'quiz' | 'profile';
 
 export type WordStatus = 'new' | 'learning' | 'mastered';
 
+export type IeltsCategory = 'ielts_core' | 'ielts_academic' | 'ielts_advanced';
+
 export type ReviewRating = 'again' | 'hard' | 'good';
 
 export type SpeechAccent = 'en-US' | 'en-GB';
@@ -25,7 +27,22 @@ export interface WordItem {
   lastReviewedAt?: number;
   wrongCount: number;
   createdAt: number;
-  source?: 'builtin' | 'reader' | 'import';
+  source?: 'builtin' | 'ielts' | 'reader' | 'import';
+  category?: IeltsCategory;
+  letter?: string;
+}
+
+export interface IeltsVocabRecord {
+  id: string;
+  word: string;
+  phonetic: string;
+  partOfSpeech: string;
+  meaning: string;
+  example: string;
+  exampleCn?: string;
+  mnemonic?: string;
+  category: IeltsCategory;
+  letter?: string;
 }
 
 export interface Article {
@@ -51,12 +68,14 @@ export interface UserSettings {
   accent: SpeechAccent;
   rate: SpeechRate;
   dailyGoal: number;
+  dailyNewLimit: number;
 }
 
 export interface DailyProgress {
   date: string; // YYYY-MM-DD
   reviewedCount: number;
   reviewedWordIds: string[];
+  newWordIds: string[];
   quizCorrect: number;
   quizTotal: number;
 }

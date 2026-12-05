@@ -1,9 +1,12 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
+  Database,
   Download,
   Flame,
   Minus,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   Trash2,
@@ -12,6 +15,7 @@ import {
   Volume2,
   X
 } from 'lucide-react';
+import type { IeltsSyncStatus } from '../App';
 import {
   AppDataState,
   SpeechAccent,
@@ -24,6 +28,8 @@ import { speakText } from '../utils/speech';
 
 interface ProfileTabProps {
   state: AppDataState;
+  ieltsSyncStatus: IeltsSyncStatus;
+  onSyncIeltsVocab: () => void;
   onUpdateGoal: (goal: number) => void;
   onUpdateAccent: (accent: SpeechAccent) => void;
   onUpdateRate: (rate: SpeechRate) => void;
@@ -35,12 +41,17 @@ interface ProfileTabProps {
 }
 
 type VocabFilter = 'all' | WordStatus | 'mistakes';
+type DeckFilter = 'all' | 'base' | 'ielts_core' | 'ielts_high';
+
+const PAGE_SIZE = 50;
 
 const SAMPLE_IMPORT = `resilience | /rɪˈzɪliəns/ | 韧性；恢复力 | Building resilience takes consistent daily practice.
 concise | /kənˈsaɪs/ | 简明扼要的 | Keep your status update concise and actionable.`;
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
   state,
+  ieltsSyncStatus,
+  onSyncIeltsVocab,
   onUpdateGoal,
   onUpdateAccent,
   onUpdateRate,
@@ -50,30 +61,81 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onImportJson,
   onResetDefault
 }) => {
+  const [deckFilter, setDeckFilter] = useState<DeckFilter>('all');
   const [filter, setFilter] = useState<VocabFilter>('all');
   const [query, setQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [showImportModal, setShowImportModal] = useState(false);
   const [batchText, setBatchText] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [deckFilter, filter, query]);
 
   const streak = useMemo(
     () => computeStreak(state.checkInDates),
     [state.checkInDates]
   );
 
-  const stats = useMemo(() => {
-    const total = state.words.length;
-    const mastered = state.words.filter((w) => w.status === 'mastered').length;
-    const learning = state.words.filter((w) => w.status === 'learning').length;
-    const fresh = state.words.filter((w) => w.status === 'new').length;
-    const mistakes = state.words.filter((w) => w.wrongCount > 0).length;
-    return { total, mastered, learning, fresh, mistakes };
+  const deckScopedWords = useMemo(() => {
+    if (deckFilter === 'all') return state.words;
+    if (deckFilter === 'base') {
+      return state.words.filter((w) => w.source !== 'ielts');
+    }
+    if (deckFilter === 'ielts_core') {
+      return state.words.filter((w) => w.category === 'ielts_core');
+    }
+    return state.words.filter(
+      (w) => w.category === 'ielts_academic' || w.category === 'ielts_advanced'
+    );
+  }, [state.words, deckFilter]);
+
+  const deckCounts = useMemo(() => {
+    let base = 0;
+    let ieltsCore = 0;
+    let ieltsHigh = 0;
+    for (const w of state.words) {
+      if (w.source !== 'ielts') base += 1;
+      if (w.category === 'ielts_core') ieltsCore += 1;
+      if (w.category === 'ielts_academic' || w.category === 'ielts_advanced') {
+        ieltsHigh += 1;
+      }
+    }
+    return {
+      all: state.words.length,
+      base,
+      ieltsCore,
+      ieltsHigh
+    };
   }, [state.words]);
+
+  const stats = useMemo(() => {
+    let mastered = 0;
+    let learning = 0;
+    let fresh = 0;
+    let mistakes = 0;
+    for (const w of deckScopedWords) {
+      if (w.status === 'mastered') mastered += 1;
+      else if (w.status === 'learning') learning += 1;
+      else fresh += 1;
+      if (w.wrongCount > 0) mistakes += 1;
+    }
+    return {
+      total: deckScopedWords.length,
+      allMastered: state.words.filter((w) => w.status === 'mastered').length,
+      allTotal: state.words.length,
+      mastered,
+      learning,
+      fresh,
+      mistakes
+    };
+  }, [deckScopedWords, state.words]);
 
   const filteredWords = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return state.words.filter((w) => {
+    return deckScopedWords.filter((w) => {
       if (filter === 'mistakes' && w.wrongCount === 0) return false;
       if (filter !== 'all' && filter !== 'mistakes' && w.status !== filter) {
         return false;
@@ -84,7 +146,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         w.meaning.toLowerCase().includes(q)
       );
     });
-  }, [state.words, filter, query]);
+  }, [deckScopedWords, filter, query]);
+
+  const displayedWords = useMemo(
+    () => filteredWords.slice(0, visibleCount),
+    [filteredWords, visibleCount]
+  );
 
   const progressPct = Math.min(
     100,
@@ -149,6 +216,35 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     );
   };
 
+  const renderCategoryBadge = (w: WordItem) => {
+    if (w.category === 'ielts_core') {
+      return (
+        <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+          雅思核心
+        </span>
+      );
+    }
+    if (w.category === 'ielts_academic') {
+      return (
+        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700">
+          雅思学术
+        </span>
+      );
+    }
+    if (w.category === 'ielts_advanced') {
+      return (
+        <span className="rounded-full bg-fuchsia-50 px-2 py-0.5 text-[10px] font-semibold text-fuchsia-700">
+          雅思高阶
+        </span>
+      );
+    }
+    return (
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+        基础词库
+      </span>
+    );
+  };
+
   return (
     <div className="space-y-4 pb-8">
       {notice && (
@@ -175,8 +271,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               累计掌握
             </div>
             <div className="mt-1 text-2xl font-extrabold">
-              {stats.mastered}{' '}
-              <span className="text-xs font-medium text-indigo-100">/ {stats.total} 词</span>
+              {stats.allMastered}{' '}
+              <span className="text-xs font-medium text-indigo-100">/ {stats.allTotal} 词</span>
             </div>
           </div>
         </div>
@@ -197,7 +293,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onUpdateGoal(Math.min(100, state.settings.dailyGoal + 5))}
+                onClick={() => onUpdateGoal(Math.min(150, state.settings.dailyGoal + 5))}
                 className="rounded-full bg-white/20 p-1 active:scale-95"
                 aria-label="增加每日目标"
               >
@@ -214,8 +310,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
         </div>
       </div>
 
-      {/* Speech & Backup Controls */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-soft space-y-3">
+      {/* Speech, IndexedDB Sync & Backup Controls */}
+      <div className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-soft">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold text-slate-700">发音偏好与语速</span>
           <div className="flex items-center gap-1.5">
@@ -250,7 +346,31 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 pt-1">
+        {/* IndexedDB Cache Status */}
+        <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+          <div className="flex items-center gap-1.5">
+            <Database className="h-3.5 w-3.5 text-indigo-600" />
+            <span>
+              {ieltsSyncStatus === 'syncing'
+                ? '正在后台同步雅思 8,500+ 词库到 IndexedDB...'
+                : ieltsSyncStatus === 'error'
+                  ? '离线模式：当前使用本地已缓存词库'
+                  : `IndexedDB 已缓存 ${stats.allTotal.toLocaleString()} 词（支持离线）`}
+            </span>
+          </div>
+          {ieltsSyncStatus === 'error' && (
+            <button
+              type="button"
+              onClick={onSyncIeltsVocab}
+              className="flex items-center gap-1 font-semibold text-indigo-600"
+            >
+              <RefreshCw className="h-3 w-3" />
+              重试
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 pt-0.5">
           <button
             type="button"
             onClick={() => {
@@ -282,9 +402,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           <button
             type="button"
             onClick={() => {
-              if (window.confirm('确定要重置为初始 30 个高频词库吗？当前自定义进度将被清空。')) {
+              if (window.confirm('确定要重置词库与学习进度并重新同步吗？')) {
                 onResetDefault();
-                showToast('已恢复初始 30 词库');
+                showToast('已重置词库并重新同步');
               }
             }}
             className="flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-semibold text-slate-600 active:scale-95"
@@ -299,7 +419,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-base font-bold text-slate-900">
-            我的词库 <span className="text-xs font-medium text-slate-400">({stats.total})</span>
+            我的词库{' '}
+            <span className="text-xs font-medium text-slate-400">
+              ({filteredWords.length.toLocaleString()})
+            </span>
           </h3>
           <button
             type="button"
@@ -311,6 +434,31 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           </button>
         </div>
 
+        {/* Deck Category Filter */}
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+          {(
+            [
+              { key: 'all', label: `全部词库 ${deckCounts.all.toLocaleString()}` },
+              { key: 'base', label: `基础词库 ${deckCounts.base}` },
+              { key: 'ielts_core', label: `雅思核心 ${deckCounts.ieltsCore.toLocaleString()}` },
+              { key: 'ielts_high', label: `雅思高阶学术 ${deckCounts.ieltsHigh.toLocaleString()}` }
+            ] as { key: DeckFilter; label: string }[]
+          ).map((deck) => (
+            <button
+              key={deck.key}
+              type="button"
+              onClick={() => setDeckFilter(deck.key)}
+              className={`shrink-0 rounded-2xl px-3 py-1.5 text-xs font-semibold transition ${
+                deckFilter === deck.key
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'border border-slate-200 bg-white text-slate-600'
+              }`}
+            >
+              {deck.label}
+            </button>
+          ))}
+        </div>
+
         {/* Search */}
         <div className="relative">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -319,11 +467,21 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索英文单词或中文释义..."
-            className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-9 text-sm focus:border-indigo-500 focus:outline-none"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:text-slate-600"
+              aria-label="清空搜索"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        {/* Filter Chips */}
+        {/* Status Filter Chips */}
         <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {(
             [
@@ -349,49 +507,71 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           ))}
         </div>
 
-        {/* Word Cards */}
+        {/* Paginated Word Cards (50 per batch for smooth mobile scrolling) */}
         <div className="space-y-2">
-          {filteredWords.length === 0 ? (
+          {displayedWords.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-slate-200 bg-white py-10 text-center text-xs text-slate-400">
               当前筛选条件下暂无单词
             </div>
           ) : (
-            filteredWords.map((w) => (
-              <div
-                key={w.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-slate-900">{w.word}</span>
-                    <span className="font-mono text-[11px] text-slate-400">{w.phonetic}</span>
-                    {renderStatusPill(w)}
+            <>
+              {displayedWords.map((w) => (
+                <div
+                  key={w.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-slate-900">{w.word}</span>
+                      <span className="font-mono text-[11px] text-slate-400">{w.phonetic}</span>
+                      {renderCategoryBadge(w)}
+                      {renderStatusPill(w)}
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-slate-600">
+                      {w.partOfSpeech} {w.meaning}
+                    </p>
                   </div>
-                  <p className="mt-0.5 truncate text-xs text-slate-600">
-                    {w.partOfSpeech} {w.meaning}
-                  </p>
-                </div>
 
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => speakText(w.word, state.settings.accent, state.settings.rate)}
-                    className="rounded-xl bg-indigo-50 p-2 text-indigo-600 active:scale-95"
-                    aria-label={`朗读 ${w.word}`}
-                  >
-                    <Volume2 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteWord(w.id)}
-                    className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 active:scale-95"
-                    aria-label={`删除 ${w.word}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => speakText(w.word, state.settings.accent, state.settings.rate)}
+                      className="rounded-xl bg-indigo-50 p-2 text-indigo-600 active:scale-95"
+                      aria-label={`朗读 ${w.word}`}
+                    >
+                      <Volume2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteWord(w.id)}
+                      className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 active:scale-95"
+                      aria-label={`删除 ${w.word}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
+              ))}
+
+              {/* Pagination Footer */}
+              <div className="flex flex-col items-center gap-2 pt-2">
+                <p className="text-[11px] text-slate-400">
+                  当前已渲染 {displayedWords.length.toLocaleString()} /{' '}
+                  {filteredWords.length.toLocaleString()} 条（每次分页 {PAGE_SIZE} 条）
+                </p>
+                {visibleCount < filteredWords.length && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-indigo-200 bg-indigo-50/80 py-3 text-xs font-semibold text-indigo-700 transition active:scale-[0.98]"
+                  >
+                    <ChevronDown className="h-4 w-4" />
+                    加载更多（再显示{' '}
+                    {Math.min(PAGE_SIZE, filteredWords.length - visibleCount)} 条）
+                  </button>
+                )}
               </div>
-            ))
+            </>
           )}
         </div>
       </div>

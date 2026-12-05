@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   DailyProgress,
+  IeltsCategory,
   ReviewRating,
   SpeechAccent,
   SpeechRate,
@@ -23,18 +24,30 @@ interface LearnTabProps {
   accent: SpeechAccent;
   rate: SpeechRate;
   dailyGoal: number;
+  dailyNewLimit: number;
   dailyProgress: DailyProgress;
   onRateWord: (wordId: string, rating: ReviewRating) => void;
+  onUpdateDailyNewLimit: (limit: number) => void;
   onGoToQuiz: () => void;
 }
+
+const NEW_LIMIT_OPTIONS = [20, 50, 100];
+
+const CATEGORY_LABELS: Record<IeltsCategory, string> = {
+  ielts_core: '雅思核心',
+  ielts_academic: '雅思学术',
+  ielts_advanced: '雅思高阶'
+};
 
 export const LearnTab: React.FC<LearnTabProps> = ({
   words,
   accent,
   rate,
   dailyGoal,
+  dailyNewLimit,
   dailyProgress,
   onRateWord,
+  onUpdateDailyNewLimit,
   onGoToQuiz
 }) => {
   const [isFlipped, setIsFlipped] = useState(false);
@@ -48,13 +61,28 @@ export const LearnTab: React.FC<LearnTabProps> = ({
     return () => window.clearInterval(timer);
   }, []);
 
-  const dueQueue = useMemo(() => getLearnQueue(words, tickNow), [words, tickNow]);
+  const newWordsTodayCount = dailyProgress.newWordIds?.length ?? 0;
+
+  const dueQueue = useMemo(
+    () =>
+      getLearnQueue(words, tickNow, {
+        dailyNewLimit,
+        newWordsTodayCount
+      }),
+    [words, tickNow, dailyNewLimit, newWordsTodayCount]
+  );
+
   const coolingDownCount = useMemo(
     () =>
       words.filter(
         (w) => w.nextReviewAt > tickNow && w.nextReviewAt - tickNow <= 15 * 60 * 1000
       ).length,
     [words, tickNow]
+  );
+
+  const totalRemainingNew = useMemo(
+    () => words.filter((w) => w.status === 'new').length,
+    [words]
   );
 
   const currentWord = useMemo(() => {
@@ -100,6 +128,8 @@ export const LearnTab: React.FC<LearnTabProps> = ({
     : 1;
 
   if (!currentWord) {
+    const reachedNewCap = newWordsTodayCount >= dailyNewLimit && totalRemainingNew > 0;
+
     return (
       <div className="flex flex-col items-center justify-center px-2 py-8 text-center">
         <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-emerald-50 text-emerald-600 shadow-soft">
@@ -107,8 +137,32 @@ export const LearnTab: React.FC<LearnTabProps> = ({
         </div>
         <h2 className="text-xl font-bold text-slate-900">今日待复习词卡已清空！</h2>
         <p className="mt-2 max-w-xs text-sm leading-relaxed text-slate-500">
-          你今天已经学习了 <span className="font-semibold text-indigo-600">{dailyProgress.reviewedCount}</span> 次词汇，记忆曲线正在稳步巩固。
+          你今天已学习 <span className="font-semibold text-indigo-600">{dailyProgress.reviewedCount}</span> 次词汇
+          （新词 {newWordsTodayCount}/{dailyNewLimit}）。
         </p>
+
+        {reachedNewCap && (
+          <div className="mt-3 rounded-2xl border border-indigo-100 bg-indigo-50/70 px-4 py-2.5 text-xs text-indigo-700">
+            已达到今日新词上限（{dailyNewLimit} 词），避免一次记忆过载。若精力充沛可调高上限继续：
+            <div className="mt-2 flex justify-center gap-2">
+              {NEW_LIMIT_OPTIONS.map((limit) => (
+                <button
+                  key={limit}
+                  type="button"
+                  onClick={() => onUpdateDailyNewLimit(limit)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    dailyNewLimit === limit
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-white text-indigo-600 shadow-sm'
+                  }`}
+                >
+                  {limit} 词/天
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {coolingDownCount > 0 && (
           <p className="mt-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
             另有 {coolingDownCount} 个刚标记「不认识」的词将在 2 分钟内自动回到队列
@@ -150,13 +204,13 @@ export const LearnTab: React.FC<LearnTabProps> = ({
           : { text: '新词', cls: 'bg-indigo-50 text-indigo-600 border-indigo-200' };
 
   return (
-    <div className="flex min-h-[calc(100dvh-165px)] flex-col justify-between gap-4">
-      {/* Top Progress & Queue Info */}
+    <div className="flex min-h-[calc(100dvh-165px)] flex-col justify-between gap-3.5">
+      {/* Top Progress, Daily New Cap & Queue Info */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs font-medium text-slate-500">
           <span className="flex items-center gap-1.5">
             <Flame className="h-3.5 w-3.5 text-amber-500" />
-            今日目标 {dailyProgress.reviewedCount}/{dailyGoal}
+            今日进度 {dailyProgress.reviewedCount}/{dailyGoal} · 新词 {newWordsTodayCount}/{dailyNewLimit}
           </span>
           <span>
             {practiceAllMode ? (
@@ -168,15 +222,37 @@ export const LearnTab: React.FC<LearnTabProps> = ({
                 自由复习 {practiceIndex + 1}/{words.length} · 退出
               </button>
             ) : (
-              <>待学队列：<strong className="text-slate-800">{dueQueue.length}</strong> 词</>
+              <>今日队列：<strong className="text-slate-800">{dueQueue.length}</strong> 词</>
             )}
           </span>
         </div>
+
         <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
           <div
             className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
+        </div>
+
+        {/* Daily New Limit Selector */}
+        <div className="flex items-center justify-between rounded-2xl bg-white px-3 py-1.5 text-[11px] shadow-sm border border-slate-200/60">
+          <span className="font-medium text-slate-500">每日新词上限</span>
+          <div className="flex items-center gap-1">
+            {NEW_LIMIT_OPTIONS.map((limit) => (
+              <button
+                key={limit}
+                type="button"
+                onClick={() => onUpdateDailyNewLimit(limit)}
+                className={`rounded-full px-2.5 py-0.5 font-semibold transition ${
+                  dailyNewLimit === limit
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {limit} 词
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -195,9 +271,16 @@ export const LearnTab: React.FC<LearnTabProps> = ({
       >
         {/* Card Header */}
         <div className="flex items-center justify-between gap-2">
-          <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusBadge.cls}`}>
-            {statusBadge.text}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusBadge.cls}`}>
+              {statusBadge.text}
+            </span>
+            {currentWord.category && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                {CATEGORY_LABELS[currentWord.category]}
+              </span>
+            )}
+          </div>
           <span className="text-[11px] font-medium text-slate-400">
             {isFlipped ? '点击翻回正面' : '轻触卡片翻转'}
           </span>

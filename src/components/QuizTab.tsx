@@ -56,11 +56,15 @@ function generateQuizRound(
 ): QuizQuestion[] {
   if (words.length < 4) return [];
 
-  // Prioritize mistakes and unmastered words
+  // Prioritize mistakes, learning words, and user/builtin words before unseen IELTS words
   const sorted = [...words].sort((a, b) => {
     if (a.wrongCount !== b.wrongCount) return b.wrongCount - a.wrongCount;
-    const rank = (w: WordItem) =>
-      w.status === 'learning' ? 0 : w.status === 'new' ? 1 : 2;
+    const rank = (w: WordItem) => {
+      if (w.status === 'learning') return 0;
+      if (w.status === 'new' && w.source !== 'ielts') return 1;
+      if (w.status === 'new') return 2;
+      return 3;
+    };
     return rank(a) - rank(b);
   });
 

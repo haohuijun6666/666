@@ -42,6 +42,7 @@ export function createEmptyDailyProgress(dateKey: string = getTodayKey()): Daily
     date: dateKey,
     reviewedCount: 0,
     reviewedWordIds: [],
+    newWordIds: [],
     quizCorrect: 0,
     quizTotal: 0
   };
@@ -159,24 +160,60 @@ export function applyQuizOutcome(
 
 /**
  * Returns today's prioritized learning queue:
- * 1. Priority mistakes / due learning words
- * 2. New words
- * 3. Any due mastered words
+ * 1. Priority mistakes / due learning words / due mastered reviews (unlimited)
+ * 2. New words capped by dailyNewLimit - newWordsTodayCount
  */
-export function getLearnQueue(words: WordItem[], now: number = Date.now()): WordItem[] {
+export function getLearnQueue(
+  words: WordItem[],
+  now: number = Date.now(),
+  options?: {
+    dailyNewLimit?: number;
+    newWordsTodayCount?: number;
+  }
+): WordItem[] {
   const due = words.filter((w) => w.nextReviewAt <= now);
-  return due.sort((a, b) => {
-    // Mistakes first
+
+  const reviewDue: WordItem[] = [];
+  const newDue: WordItem[] = [];
+
+  for (const w of due) {
+    if (w.status === 'new') {
+      newDue.push(w);
+    } else {
+      reviewDue.push(w);
+    }
+  }
+
+  reviewDue.sort((a, b) => {
     if (a.wrongCount !== b.wrongCount) {
       return b.wrongCount - a.wrongCount;
     }
-    // New & learning before mastered
-    const rank = (s: WordStatus) => (s === 'learning' ? 0 : s === 'new' ? 1 : 2);
+    const rank = (s: WordStatus) => (s === 'learning' ? 0 : 1);
     if (rank(a.status) !== rank(b.status)) {
       return rank(a.status) - rank(b.status);
     }
     return a.nextReviewAt - b.nextReviewAt;
   });
+
+  const sourcePriority = (src?: WordItem['source']) => {
+    if (src === 'reader' || src === 'import') return 0;
+    if (src === 'builtin') return 1;
+    return 2; // ielts
+  };
+
+  newDue.sort((a, b) => {
+    const sp = sourcePriority(a.source) - sourcePriority(b.source);
+    if (sp !== 0) return sp;
+    return a.nextReviewAt - b.nextReviewAt;
+  });
+
+  if (typeof options?.dailyNewLimit === 'number') {
+    const used = options.newWordsTodayCount ?? 0;
+    const remaining = Math.max(0, options.dailyNewLimit - used);
+    return [...reviewDue, ...newDue.slice(0, remaining)];
+  }
+
+  return [...reviewDue, ...newDue];
 }
 
 export function formatIntervalLabel(days: number): string {
