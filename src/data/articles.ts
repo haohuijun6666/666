@@ -1,59 +1,90 @@
 import { Article, DictionaryEntry } from '../types';
+import { JOURNAL_ARTICLES } from './journalArticles';
 
-export const BUILTIN_ARTICLES: Article[] = [
+const GRADED_SHORT_ARTICLES: Article[] = [
   {
     id: 'art-tech-1',
     title: 'Why Small AI Models Are Winning on Mobile',
+    sourceName: 'LexiFlow 精选',
     category: '科技',
     level: 'B2 中高级',
     readMinutes: 2,
+    coreVocabCount: 5,
     summary: '轻量化端侧模型如何在隐私、响应速度与续航之间找到完美平衡。',
     paragraphs: [
       'For years, artificial intelligence seemed bound to massive cloud servers. Today, lightweight models running directly on smartphones are becoming ubiquitous across daily workflows.',
       'By keeping computation local, apps mitigate privacy concerns and deliver instant clarity even on a subway with zero network signal. Engineers call this a pragmatic trade-off: slightly smaller models in exchange for resilient offline speed.',
       'Lowering the latency threshold also unlocks proactive voice assistants that calibrate to your personal accent and habits without draining battery life.'
+    ],
+    paragraphTranslations: [
+      '多年来，人工智能似乎只能依附于庞大的云服务器。如今，直接运行在智能手机上的轻量化模型正在日常工作流中变得无处不在。',
+      '通过将计算留在本地，应用不仅能减轻隐私顾虑，即便在毫无网络信号的地铁里也能提供即时的清晰响应。工程师将此称为一种务实的权衡：用略微精简的模型体积换取坚韧可靠的离线速度。',
+      '降低延迟门槛还解锁了主动式语音助手，它们能在不耗尽电池续航的情况下校准并适应你的个人口音与使用习惯。'
     ]
   },
   {
     id: 'art-biz-2',
     title: 'The Quiet Power of Asynchronous Teams',
+    sourceName: 'LexiFlow 精选',
     category: '商业',
     level: 'B1 进阶',
     readMinutes: 2,
+    coreVocabCount: 5,
     summary: '远程与跨时区团队如何通过异步协作减少会议瓶颈，提升产出势头。',
     paragraphs: [
       'Back-to-back video meetings often become the biggest bottleneck in modern companies. Instead of interrupting deep work, high-performing teams leverage clear written updates to streamline decisions.',
       'When managers articulate goals in short documents, colleagues across different time zones can scrutinize details calmly and reach consensus without rushing.',
       'This sustainable rhythm creates tangible momentum: people allocate their sharpest morning hours to creative tasks rather than endless status calls.'
+    ],
+    paragraphTranslations: [
+      '接连不断的视频会议往往会成为现代公司最大的效率瓶颈。高效能团队不会频繁打断深度工作，而是借助清晰的书面进展汇报来精简决策流程。',
+      '当管理者用简短文档清晰阐明目标时，跨不同时区的同事就能冷静审视细节并在不仓促的情况下达成共识。',
+      '这种可持续的协作节奏创造了实实在在的推进势头：大家把头脑最清醒的清晨时光分配给创造性任务，而不是无休止的进度对齐电话。'
     ]
   },
   {
     id: 'art-news-3',
     title: 'Cities Redesign Streets Around Walking and Bikes',
+    sourceName: 'LexiFlow 精选',
     category: '日常新闻',
     level: 'B1 进阶',
     readMinutes: 2,
+    coreVocabCount: 4,
     summary: '越来越多城市在早高峰街道改造中优先考虑步行与骑行体验。',
     paragraphs: [
       'From Lisbon to Tokyo, city planners are turning busy downtown lanes into green corridors. Early critics feared traffic chaos, yet commuter surveys now show tangible relief.',
       'Local cafes report higher weekend foot traffic because pedestrians linger longer on shaded sidewalks. Public transit remains a versatile partner, connecting outer neighborhoods to car-free plazas.',
       'Urban experts note that small pilots make bold changes feasible: temporary planters and painted bike lanes let residents test ideas before permanent construction begins.'
+    ],
+    paragraphTranslations: [
+      '从里斯本到东京，城市规划师正把繁忙的市中心车道改造成绿色走廊。早期批评者曾担忧交通陷入混乱，然而如今的通勤者调查却显示拥堵压力获得了切实缓解。',
+      '当地咖啡馆报告周末客流量上升，因为行人们更愿意在树荫遮蔽的人行道上驻足流连。公共交通依然是多功能的得力伙伴，将外围社区与无车广场连接起来。',
+      '城市研究专家指出，小型试点项目让大胆的改造变得可行：临时花箱和彩绘自行车道让居民能够在永久施工开始前先行体验并检验设想。'
     ]
   },
   {
     id: 'art-growth-4',
     title: 'Ten Minutes of Context Beats One Hour of Cramming',
+    sourceName: 'LexiFlow 精选',
     category: '职场成长',
     level: 'C1 高阶',
     readMinutes: 2,
+    coreVocabCount: 5,
     summary: '为什么每天十分钟的语境阅读比考前突击死记硬背更有效。',
     paragraphs: [
       'Memorizing isolated word lists feels productive, yet meanings remain ambiguous until you encounter them inside real sentences. Context reveals subtle nuance that dictionary definitions rarely capture.',
       'When you curate short articles around topics you genuinely enjoy, curiosity becomes a natural incentive. Even encountering an unfamiliar phrase is inevitable—and valuable—because your brain links the word to a vivid story.',
       'Over several weeks, spaced repetition and active reading reinforce each other, turning passive recognition into confident, articulate expression.'
+    ],
+    paragraphTranslations: [
+      '背诵孤立的单词表看似高效，但词义往往依然含糊不清，直到你在真实句子中与它们相遇。语境能揭示词典释义鲜少捕捉到的微妙差异。',
+      '当你围绕自己真正感兴趣的主题精选短文阅读时，好奇心会成为天然的激励动力。即便遇到陌生短语也是不可避免且极具价值的——因为你的大脑会把单词与生动的故事联系在一起。',
+      '经过几周的积累，间隔重复与主动阅读相互巩固，将原本被动的认读能力转化为自信而条理清晰的表达。'
     ]
   }
 ];
+
+export const BUILTIN_ARTICLES: Article[] = [...JOURNAL_ARTICLES, ...GRADED_SHORT_ARTICLES];
 
 export const READER_DICTIONARY: Record<string, DictionaryEntry> = {
   artificial: { word: 'artificial', phonetic: '/ˌɑːrtɪˈfɪʃl/', partOfSpeech: 'adj.', meaning: '人工的；人造的' },
@@ -136,5 +167,51 @@ export const READER_DICTIONARY: Record<string, DictionaryEntry> = {
   directly: { word: 'directly', phonetic: '/dəˈrektli/', partOfSpeech: 'adv.', meaning: '直接地' },
   urban: { word: 'urban', phonetic: '/ˈɜːrbən/', partOfSpeech: 'adj.', meaning: '城市的；都市的' },
   experts: { word: 'expert', phonetic: '/ˈekspɜːrt/', partOfSpeech: 'n.', meaning: '专家；行家' },
-  bold: { word: 'bold', phonetic: '/boʊld/', partOfSpeech: 'adj.', meaning: '大胆的；醒目的' }
+  bold: { word: 'bold', phonetic: '/boʊld/', partOfSpeech: 'adj.', meaning: '大胆的；醒目的' },
+  unassailable: { word: 'unassailable', phonetic: '/ˌʌnəˈseɪləbl/', partOfSpeech: 'adj.', meaning: '不可动摇的；无懈可击的' },
+  orthodoxy: { word: 'orthodoxy', phonetic: '/ˈɔːrθədɑːksi/', partOfSpeech: 'n.', meaning: '正统观念；传统信条' },
+  upend: { word: 'upend', phonetic: '/ʌpˈend/', partOfSpeech: 'v.', meaning: '颠覆；彻底打乱' },
+  indispensable: { word: 'indispensable', phonetic: '/ˌɪndɪˈspensəbl/', partOfSpeech: 'adj.', meaning: '不可或缺的；必不可少的' },
+  realignment: { word: 'realignment', phonetic: '/ˌriːəˈlaɪnmənt/', partOfSpeech: 'n.', meaning: '重新调整；格局重塑' },
+  swell: { word: 'swell', phonetic: '/swel/', partOfSpeech: 'v.', meaning: '膨胀；激增' },
+  sprawling: { word: 'sprawling', phonetic: '/ˈsprɔːlɪŋ/', partOfSpeech: 'adj.', meaning: '冗长散乱的；蔓延的' },
+  minutiae: { word: 'minutiae', phonetic: '/mɪˈnjuːʃiː/', partOfSpeech: 'n.', meaning: '琐碎细节（复数）' },
+  erode: { word: 'erode', phonetic: '/ɪˈroʊd/', partOfSpeech: 'v.', meaning: '逐步削弱；侵蚀' },
+  rebuke: { word: 'rebuke', phonetic: '/rɪˈbjuːk/', partOfSpeech: 'n./v.', meaning: '尖锐反击；指责' },
+  appreciably: { word: 'appreciably', phonetic: '/əˈpriːʃəbli/', partOfSpeech: 'adv.', meaning: '明显地；相当程度地' },
+  treacherous: { word: 'treacherous', phonetic: '/ˈtretʃərəs/', partOfSpeech: 'adj.', meaning: '险象环生的；暗藏危机的' },
+  acute: { word: 'acute', phonetic: '/əˈkjuːt/', partOfSpeech: 'adj.', meaning: '急性的；严峻迫切的' },
+  profligacy: { word: 'profligacy', phonetic: '/ˈprɑːflɪɡəsi/', partOfSpeech: 'n.', meaning: '挥霍无度；财政滥支' },
+  pivot: { word: 'pivot', phonetic: '/ˈpɪvət/', partOfSpeech: 'v./n.', meaning: '战略转向；支点' },
+  fleeting: { word: 'fleeting', phonetic: '/ˈfliːtɪŋ/', partOfSpeech: 'adj.', meaning: '转瞬即逝的；短暂的' },
+  formidable: { word: 'formidable', phonetic: '/ˈfɔːrmɪdəbl/', partOfSpeech: 'adj.', meaning: '令人生畏的；艰巨的' },
+  obsolescence: { word: 'obsolescence', phonetic: '/ˌɑːbsəˈlesns/', partOfSpeech: 'n.', meaning: '过时；技术淘汰' },
+  relentless: { word: 'relentless', phonetic: '/rɪˈlentləs/', partOfSpeech: 'adj.', meaning: '持续不断的；毫不留情的' },
+  cacophony: { word: 'cacophony', phonetic: '/kəˈkɑːfəni/', partOfSpeech: 'n.', meaning: '刺耳的嘈杂声；喧嚣' },
+  coalesce: { word: 'coalesce', phonetic: '/ˌkoʊəˈles/', partOfSpeech: 'v.', meaning: '凝聚；联合；汇聚' },
+  scarce: { word: 'scarce', phonetic: '/skers/', partOfSpeech: 'adj.', meaning: '稀缺的；罕见的' },
+  inflection: { word: 'inflection', phonetic: '/ɪnˈflekʃn/', partOfSpeech: 'n.', meaning: '拐点；转折；屈折变化' },
+  untangle: { word: 'untangle', phonetic: '/ʌnˈtæŋɡl/', partOfSpeech: 'v.', meaning: '理顺；解开困局' },
+  surplus: { word: 'surplus', phonetic: '/ˈsɜːrplʌs/', partOfSpeech: 'n.', meaning: '过剩；盈余' },
+  bidirectional: { word: 'bidirectional', phonetic: '/ˌbaɪdəˈrekʃənl/', partOfSpeech: 'adj.', meaning: '双向的' },
+  bespoke: { word: 'bespoke', phonetic: '/bɪˈspoʊk/', partOfSpeech: 'adj.', meaning: '高度定制化的；专用的' },
+  proprietary: { word: 'proprietary', phonetic: '/prəˈpraɪəteri/', partOfSpeech: 'adj.', meaning: '专有的；受专利保护的' },
+  hefty: { word: 'hefty', phonetic: '/ˈhefti/', partOfSpeech: 'adj.', meaning: '高昂的；沉重的' },
+  existential: { word: 'existential', phonetic: '/ˌeɡzɪˈstenʃl/', partOfSpeech: 'adj.', meaning: '关乎存亡的；根本性的' },
+  sporadic: { word: 'sporadic', phonetic: '/spəˈrædɪk/', partOfSpeech: 'adj.', meaning: '零星的；偶发的' },
+  ruthless: { word: 'ruthless', phonetic: '/ˈruːθləs/', partOfSpeech: 'adj.', meaning: '毫不留情的；冷酷的' },
+  traction: { word: 'traction', phonetic: '/ˈtrækʃn/', partOfSpeech: 'n.', meaning: '市场认可度；牵引力' },
+  endure: { word: 'endure', phonetic: '/ɪnˈdʊr/', partOfSpeech: 'v.', meaning: '持久；经受住考验' },
+  tantalize: { word: 'tantalize', phonetic: '/ˈtæntəlaɪz/', partOfSpeech: 'v.', meaning: '以可望而不可即之物诱惑' },
+  tantalized: { word: 'tantalize', phonetic: '/ˈtæntəlaɪz/', partOfSpeech: 'v.', meaning: '以可望而不可即之物诱惑' },
+  elusive: { word: 'elusive', phonetic: '/ɪˈluːsɪv/', partOfSpeech: 'adj.', meaning: '难以实现的；难捉摸的' },
+  culprit: { word: 'culprit', phonetic: '/ˈkʌlprɪt/', partOfSpeech: 'n.', meaning: '罪魁祸首；问题根源' },
+  propagate: { word: 'propagate', phonetic: '/ˈprɑːpəɡeɪt/', partOfSpeech: 'v.', meaning: '蔓延；传播；增殖' },
+  viable: { word: 'viable', phonetic: '/ˈvaɪəbl/', partOfSpeech: 'adj.', meaning: '可行的；能持续发展的' },
+  quantify: { word: 'quantify', phonetic: '/ˈkwɑːntɪfaɪ/', partOfSpeech: 'v.', meaning: '量化；用数值测定' },
+  quantified: { word: 'quantify', phonetic: '/ˈkwɑːntɪfaɪ/', partOfSpeech: 'v.', meaning: '量化；用数值测定' },
+  uncharted: { word: 'uncharted', phonetic: '/ʌnˈtʃɑːrtɪd/', partOfSpeech: 'adj.', meaning: '未勘测的；未知的' },
+  sentinel: { word: 'sentinel', phonetic: '/ˈsentɪnl/', partOfSpeech: 'n.', meaning: '哨兵；监测装置' },
+  sentinels: { word: 'sentinel', phonetic: '/ˈsentɪnl/', partOfSpeech: 'n.', meaning: '哨兵；监测装置' },
+  abyssal: { word: 'abyssal', phonetic: '/əˈbɪsl/', partOfSpeech: 'adj.', meaning: '深海的；深渊的' }
 };

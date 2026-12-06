@@ -10,10 +10,37 @@ import {
 import { createEmptyDailyProgress, getTodayKey } from './sm2';
 
 const LEGACY_LOCAL_STORAGE_KEY = 'lexiflow_app_data_v1';
+const TRANSLATE_HISTORY_KEY = 'lexiflow_translate_history_v1';
 const IDB_NAME = 'lexiflow_idb_v1';
 const IDB_VERSION = 1;
 const IDB_STORE = 'app_data';
 const IDB_STATE_KEY = 'state';
+
+export function loadTranslateHistoryFromLocal(): AppDataState['translationHistory'] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(TRANSLATE_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 10) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTranslateHistoryToLocal(
+  history: NonNullable<AppDataState['translationHistory']>
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      TRANSLATE_HISTORY_KEY,
+      JSON.stringify(history.slice(0, 10))
+    );
+  } catch {
+    // Ignore storage quota errors gracefully
+  }
+}
 
 export function getDefaultAppState(): AppDataState {
   return {
@@ -26,7 +53,8 @@ export function getDefaultAppState(): AppDataState {
       dailyNewLimit: 20
     },
     checkInDates: [],
-    dailyProgress: createEmptyDailyProgress()
+    dailyProgress: createEmptyDailyProgress(),
+    translationHistory: loadTranslateHistoryFromLocal()
   };
 }
 
@@ -77,7 +105,10 @@ export function normalizeAppState(parsed?: Partial<AppDataState> | null): AppDat
       : [],
     settings: normalizeSettings(parsed.settings),
     checkInDates: Array.isArray(parsed.checkInDates) ? parsed.checkInDates : [],
-    dailyProgress: normalizeDailyProgress(parsed.dailyProgress)
+    dailyProgress: normalizeDailyProgress(parsed.dailyProgress),
+    translationHistory: Array.isArray(parsed.translationHistory)
+      ? parsed.translationHistory.slice(0, 10)
+      : loadTranslateHistoryFromLocal()
   };
 }
 

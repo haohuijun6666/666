@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Brain, Layers, UserCheck } from 'lucide-react';
+import { BookOpen, Brain, Languages, Layers, UserCheck } from 'lucide-react';
 import { TabKey } from '../types';
 
 interface BottomNavProps {
@@ -24,26 +24,31 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   }[] = [
     {
       key: 'learn',
-      label: '今日背词',
+      label: '背词',
       icon: Layers,
       badge: dueCount > 0 ? dueCount : undefined,
       badgeTone: 'indigo'
     },
     {
       key: 'read',
-      label: '语境阅读',
+      label: '外刊',
       icon: BookOpen
     },
     {
+      key: 'translate',
+      label: '查词翻译',
+      icon: Languages
+    },
+    {
       key: 'quiz',
-      label: '随身测验',
+      label: '测验',
       icon: Brain,
       badge: mistakeCount > 0 ? mistakeCount : undefined,
       badgeTone: 'rose'
     },
     {
       key: 'profile',
-      label: '词库统计',
+      label: '词库',
       icon: UserCheck
     }
   ];
@@ -54,7 +59,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="主导航"
     >
-      <div className="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
+      <div className="mx-auto grid max-w-md grid-cols-5 px-1.5 py-1.5">
         {items.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.key;
@@ -79,7 +84,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   </span>
                 )}
               </div>
-              <span className={`text-[11px] font-medium ${isActive ? 'font-semibold' : ''}`}>
+              <span className={`text-[10px] font-medium ${isActive ? 'font-semibold' : ''}`}>
                 {item.label}
               </span>
             </button>

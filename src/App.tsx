@@ -6,6 +6,7 @@ import { ProfileTab } from './components/ProfileTab';
 import { QuizTab } from './components/QuizTab';
 import { ReadTab } from './components/ReadTab';
 import { SpeechControlPill } from './components/SpeechControlPill';
+import { TranslateTab } from './components/TranslateTab';
 import {
   AppDataState,
   Article,
@@ -13,6 +14,7 @@ import {
   SpeechAccent,
   SpeechRate,
   TabKey,
+  TranslationHistoryItem,
   WordItem
 } from './types';
 import {
@@ -30,7 +32,8 @@ import {
   mergeIeltsRecordsIntoWords,
   parseBackupJson,
   parseBatchWords,
-  saveAppStateToIdb
+  saveAppStateToIdb,
+  saveTranslateHistoryToLocal
 } from './utils/storage';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -42,7 +45,8 @@ export type IeltsSyncStatus = 'idle' | 'syncing' | 'ready' | 'error';
 
 const TAB_TITLES: Record<TabKey, string> = {
   learn: '今日背词',
-  read: '语境阅读',
+  read: '外刊精读',
+  translate: '查词翻译',
   quiz: '随身测验',
   profile: '词库与统计'
 };
@@ -229,10 +233,27 @@ export function App() {
   }) => {
     const now = Date.now();
     setState((prev) => {
-      const exists = prev.words.some(
+      const existingIdx = prev.words.findIndex(
         (w) => w.word.toLowerCase() === wordData.word.toLowerCase()
       );
-      if (exists) return prev;
+      if (existingIdx !== -1) {
+        const existing = prev.words[existingIdx];
+        if (existing.source === 'ielts' && existing.status === 'new') {
+          const promoted: WordItem = {
+            ...existing,
+            source: 'reader',
+            nextReviewAt: now,
+            example: wordData.example || existing.example,
+            mnemonic: wordData.mnemonic || existing.mnemonic
+          };
+          const remaining = prev.words.filter((_, i) => i !== existingIdx);
+          return {
+            ...prev,
+            words: [promoted, ...remaining]
+          };
+        }
+        return prev;
+      }
 
       const newWord: WordItem = {
         id: `reader-${now}`,
@@ -242,7 +263,7 @@ export function App() {
         meaning: wordData.meaning,
         example: wordData.example,
         exampleCn: '',
-        mnemonic: wordData.mnemonic ?? '来自语境阅读划词收藏。',
+        mnemonic: wordData.mnemonic ?? '来自外刊精读或查词收藏。',
         status: 'new',
         repetitions: 0,
         interval: 0,
@@ -258,6 +279,29 @@ export function App() {
         words: [newWord, ...prev.words]
       };
     });
+  };
+
+  const handleAddTranslationHistory = (item: TranslationHistoryItem) => {
+    setState((prev) => {
+      const current = prev.translationHistory ?? [];
+      const filtered = current.filter(
+        (h) => h.query.toLowerCase() !== item.query.toLowerCase()
+      );
+      const nextHistory = [item, ...filtered].slice(0, 10);
+      saveTranslateHistoryToLocal(nextHistory);
+      return {
+        ...prev,
+        translationHistory: nextHistory
+      };
+    });
+  };
+
+  const handleClearTranslationHistory = () => {
+    saveTranslateHistoryToLocal([]);
+    setState((prev) => ({
+      ...prev,
+      translationHistory: []
+    }));
   };
 
   const handleAddCustomArticle = (article: Article) => {
@@ -410,6 +454,18 @@ export function App() {
               onAddWord={handleAddWordFromReader}
               onAddCustomArticle={handleAddCustomArticle}
               onDeleteCustomArticle={handleDeleteCustomArticle}
+            />
+          )}
+
+          {activeTab === 'translate' && (
+            <TranslateTab
+              words={state.words}
+              history={state.translationHistory ?? []}
+              accent={state.settings.accent}
+              rate={state.settings.rate}
+              onSaveWordToVocab={handleAddWordFromReader}
+              onAddHistory={handleAddTranslationHistory}
+              onClearHistory={handleClearTranslationHistory}
             />
           )}
 
